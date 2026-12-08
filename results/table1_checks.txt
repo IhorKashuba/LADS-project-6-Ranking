@@ -1,0 +1,16 @@
+Table 1. Correctness checks (relative errors in the 2-norm)
+
+                                                          3 teams (hand)    planted (n=136, m=816)   FBS 2025 (n=136, m=808)
+kappa_2([X;1^T])                                                    1.00                      5.43                      7.75
+P3 formula sqrt(max(n,l_n)/min(n,l_2))                              1.00                      5.43                      7.75
+||Q^TQ-I||_2                                                     2.3e-16                   1.8e-15                   1.5e-15
+||QR-A||/||A||                                                   3.0e-16                   8.0e-16                   7.4e-16
+Massey: rel. error vs truth                                      1.3e-16                   5.9e-16                        --
+Massey: rel. diff vs lstsq                                       2.5e-16                   2.5e-15                   2.1e-15
+P1: max rel. diff (normal eq., pinv) vs QR                       3.0e-16                   2.5e-15                   2.0e-15
+||LL^T-C||/||C||                                                       0                   2.9e-16                   1.8e-16
+Colley: rel. error vs truth                                            0                   1.7e-16                        --
+Colley: rel. diff vs cho_solve                                   2.2e-16                   2.7e-16                   2.4e-16
+P2: kappa(C)                                                        2.50                     12.43                     10.44
+P2: 1+lambda_n(M)/2                                                 2.50                     12.43                     10.44
+P2: bound 1+d_max                                                   3.00                     20.00                     16.00

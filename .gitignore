@@ -1,0 +1,11 @@
+data/*.csv
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+report/*.aux
+report/*.log
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
