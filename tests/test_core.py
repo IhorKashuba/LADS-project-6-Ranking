@@ -130,3 +130,36 @@ def test_fbs_data():
     g = load_fbs()
     assert (g.m, g.n) == (808, 136)
     assert n_components(g.home, g.away, g.n) == 1
+
+
+def test_home_field_column():
+    """Massey with a home edge: planted ratings and h = 3 are recovered."""
+    rng = np.random.default_rng(6)
+    n = 30
+    home, away = random_schedule(n, 10, rng)
+    neutral = rng.random(len(home)) < 0.1
+    r_true = rng.normal(0, 7, n)
+    r_true -= r_true.mean()
+    y = incidence_matrix(home, away, n) @ r_true + 3.0 * ~neutral
+    sol = massey_qr(home, away, y, n, neutral=neutral)
+    assert np.allclose(sol[:n], r_true, atol=1e-12)
+    assert abs(sol[n] - 3.0) < 1e-12
+
+
+def test_weighted_colley_matrix():
+    """Row weight w puts w^2 on the edge of M (used for the bridge game in E2)."""
+    C, _ = colley_system(np.array([0]), np.array([1]), np.array([1.0]), 2,
+                         weights=np.array([0.5]))
+    assert np.allclose(C, [[2.25, -0.25], [-0.25, 2.25]])
+
+
+@pytest.mark.skipif(not (DATA_DIR / "en.1_2015-16.json").exists(), reason="data not downloaded")
+def test_soccer_data():
+    from ranking.data import SOCCER, load_soccer
+    sizes = {"EPL 2015/16": (380, 20), "Bundesliga 2015/16": (306, 18),
+             "La Liga 2015/16": (380, 20)}
+    for name in SOCCER:
+        g = load_soccer(name)
+        assert (g.m, g.n) == sizes[name]
+        # double round robin: every ordered pair (home, away) exactly once
+        assert len(set(zip(g.home, g.away))) == g.m == g.n * (g.n - 1)

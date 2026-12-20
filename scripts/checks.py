@@ -1,7 +1,9 @@
 """E1: correctness of our code on data with known answers, and checks of P1, P2.
 
-Produces results/table1_checks.txt (Table 1 of the report) and
-results/weekly_prefixes.txt (every prefix of weeks 1..17 of FBS 2025).
+Produces results/table1_checks.txt (Table 1 of the report),
+results/weekly_prefixes.txt (every prefix of weeks 1..17 of FBS 2025) and
+results/all_prefixes.txt (criterion S1 on every connected partial season of
+FBS and of the three soccer leagues, also for Massey with a home edge).
 
 Usage:  python scripts/checks.py
 """
@@ -13,10 +15,11 @@ import scipy.linalg as sla
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from ranking import (RankDeficientError, augmented_system, cholesky, cholesky_solve,  # noqa: E402
+from ranking import (RankDeficientError, augmented_system, cholesky, cholesky_solve,
                      colley_system, form_q, householder_qr, apply_qt, back_substitution,
-                     massey_normal_equations, n_components, incidence_matrix)
-from ranking.data import load_fbs, random_schedule  # noqa: E402
+                     massey_normal_equations, massey_qr, n_components, incidence_matrix,
+                     qr_least_squares)
+from ranking.data import SOCCER, load_fbs, load_soccer, random_schedule
 
 SEED = 2026
 OUT = ROOT / "results"
@@ -104,6 +107,10 @@ def main():
     g = load_fbs()
     cols[f"FBS 2025 (n={g.n}, m={g.m})"] = check_instance(g.home, g.away, g.margin, g.n)
 
+    # (iv) one soccer league-season (complete double round robin)
+    e = load_soccer("EPL 2015/16")
+    cols[f"EPL 2015/16 (n={e.n}, m={e.m})"] = check_instance(e.home, e.away, e.margin, e.n)
+
     rows = [("kappa_2([X;1^T])", "kappa_A"), ("P3 formula sqrt(max(n,l_n)/min(n,l_2))", "P3_formula"),
             ("||Q^TQ-I||_2", "orth"), ("||QR-A||/||A||", "fact"),
             ("Massey: rel. error vs truth", "massey_vs_truth"),
@@ -136,7 +143,6 @@ def main():
         d_col = rel(r_col, sla.cho_solve(sla.cho_factor(C, lower=True), b))
         teams = len(set(s.home) | set(s.away))
         try:
-            from ranking import qr_least_squares
             r_qr = qr_least_squares(A, c)
             d_mas = f"{rel(r_qr, np.linalg.lstsq(A, c, rcond=None)[0]):.1e}"
             kap = f"{np.linalg.cond(A):.1f}"
@@ -149,9 +155,59 @@ def main():
     top = np.argsort(-r_full)[:3]
     lines += ["", "Colley top 3, full season: " +
               ", ".join(f"{g.teams[i]} {r_full[i]:.3f}" for i in top)]
+    # full season, Massey with home edge against Colley
+    r_h = massey_qr(g.home, g.away, g.margin, g.n, neutral=g.neutral)
+    rank_m = np.argsort(np.argsort(-r_h[:g.n]))
+    rank_c = np.argsort(np.argsort(-r_full))
+    top_m = np.argsort(-r_h[:g.n])[:3]
+    lines += ["Massey with home edge top 3: " +
+              ", ".join(f"{g.teams[i]} {r_h[i]:.1f}" for i in top_m) +
+              f"; home edge h = {r_h[g.n]:.2f} points",
+              f"Spearman correlation of the two rankings: {np.corrcoef(rank_m, rank_c)[0, 1]:.3f}",
+              f"Colley ratings outside (0, 1): {int(((r_full <= 0) | (r_full >= 1)).sum())}"]
+    # library tolerance: pinv with its default cut-off on the FBS incidence matrix
+    X = incidence_matrix(g.home, g.away, g.n)
+    sv = np.linalg.svd(X, compute_uv=False)
+    r_pinv_default = np.linalg.pinv(X) @ g.margin
+    r_qr = massey_qr(g.home, g.away, g.margin, g.n)
+    lines += [f"smallest singular value of X (exactly 0): computed {sv[-1]:.1e}, "
+              f"sigma_max {sv[0]:.2f}",
+              f"pinv with default rcond: ||r|| = {np.linalg.norm(r_pinv_default):.1e}, "
+              f"rel. diff vs QR {rel(r_pinv_default, r_qr):.1e}"]
     text = "\n".join(lines)
     print("\n" + text)
     (OUT / "weekly_prefixes.txt").write_text(text + "\n")
+
+    # S1 on every connected partial season of every data set
+    sets = {"FBS 2025": g}
+    sets.update({name: load_soccer(name) for name in SOCCER})
+    lines = ["Criterion S1 on every connected partial season (max over k)", "",
+             f"{'data':20s}{'k':>8s}{'count':>7s}{'max kappa':>11s}{'Massey':>10s}"
+             f"{'Massey+h':>10s}{'Colley':>10s}{'|sum r-n/2|':>13s}"]
+    total = 0
+    for name, d in sets.items():
+        ks, kap, dm, dh, dc, ds = [], [], [], [], [], []
+        for k in range(1, d.week.max() + 1):
+            s = d.subset(d.week <= k)
+            if n_components(s.home, s.away, d.n) > 1:
+                continue
+            A, c = augmented_system(s.home, s.away, s.margin, d.n)
+            Ah, ch = augmented_system(s.home, s.away, s.margin, d.n, neutral=s.neutral)
+            ks.append(k)
+            kap.append(np.linalg.cond(A))
+            dm.append(rel(qr_least_squares(A, c), np.linalg.lstsq(A, c, rcond=None)[0]))
+            dh.append(rel(qr_least_squares(Ah, ch), np.linalg.lstsq(Ah, ch, rcond=None)[0]))
+            C, b = colley_system(s.home, s.away, s.margin, d.n)
+            r_c = cholesky_solve(cholesky(C), b)
+            dc.append(rel(r_c, sla.cho_solve(sla.cho_factor(C, lower=True), b)))
+            ds.append(abs(r_c.sum() - d.n / 2) / (d.n / 2))
+        total += len(ks)
+        lines.append(f"{name:20s}{f'{ks[0]}..{ks[-1]}':>8s}{len(ks):>7d}{max(kap):>11.1f}"
+                     f"{max(dm):>10.1e}{max(dh):>10.1e}{max(dc):>10.1e}{max(ds):>13.1e}")
+    lines.append(f"\ntotal partial seasons: {total}")
+    text = "\n".join(lines)
+    print("\n" + text)
+    (OUT / "all_prefixes.txt").write_text(text + "\n")
 
 
 if __name__ == "__main__":

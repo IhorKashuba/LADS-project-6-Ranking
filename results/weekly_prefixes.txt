@@ -20,3 +20,8 @@ Prefixes of the FBS 2025 season: games of weeks 1..k (17 = postseason)
  17    808    136      1           7.7          2.1e-15        2.4e-16         1.085      0.0e+00
 
 Colley top 3, full season: Indiana 1.085, Oregon 0.946, Ohio State 0.931
+Massey with home edge top 3: Indiana 39.9, Ohio State 32.1, Oregon 30.1; home edge h = 3.08 points
+Spearman correlation of the two rankings: 0.884
+Colley ratings outside (0, 1): 2
+smallest singular value of X (exactly 0): computed 1.1e-15, sigma_max 4.35
+pinv with default rcond: ||r|| = 5.7e+14, rel. diff vs QR 3.2e+12

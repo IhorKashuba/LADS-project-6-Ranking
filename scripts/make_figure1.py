@@ -26,16 +26,16 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import scipy  # noqa: E402
-import scipy.linalg as sla  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import scipy
+import scipy.linalg as sla
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from ranking import (augmented_system, cholesky, cholesky_solve, colley_system,  # noqa: E402
+from ranking import (augmented_system, cholesky, cholesky_solve, colley_system,
                      incidence_matrix, massey_normal_equations, qr_least_squares)
-from ranking.data import random_schedule, two_conferences  # noqa: E402
+from ranking.data import random_schedule, two_conferences
 
 SEED = 2026
 U = np.finfo(float).eps / 2

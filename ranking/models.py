@@ -6,6 +6,9 @@ the margins y = home points - away points, and optional row weights w > 0.
 Massey:  row k of X is w_k (e_home - e_away),  rhs w_k y_k.
          minimize ||X r - y||_2 subject to 1^T r = 0, solved as the
          least-squares problem  [X; 1^T] r ~ [y; 0]  (prediction P1).
+         With a home-field term (final report) the unknowns are (r, h):
+         one more column, w_k for a game with a home side, 0 on a neutral
+         field, and 0 in the constraint row.
 Colley:  C = 2I + X^T X (unweighted games),  b_i = 1 + (wins_i - losses_i)/2,
          solve C r = b by our Cholesky.
 """
@@ -33,12 +36,13 @@ def massey_matrix(X):
     return X.T @ X
 
 
-def colley_system(home, away, margin, n):
+def colley_system(home, away, margin, n, weights=None):
     """Colley matrix C = 2I + M and right-hand side b = 1 + (w - l)/2.
 
     A draw (margin 0) counts as half a win for both teams, so it adds 0 to w - l.
+    With row weights (E2) M = X^T X of the weighted X; b is unchanged.
     """
-    X = incidence_matrix(home, away, n)
+    X = incidence_matrix(home, away, n, weights)
     C = 2.0 * np.eye(n) + massey_matrix(X)
     s = np.sign(margin)                          # +1 home win, -1 away win, 0 draw
     wins_minus_losses = np.zeros(n)
@@ -68,23 +72,35 @@ def n_components(home, away, n):
 # ----------------------------------------------------------------------
 # solvers
 # ----------------------------------------------------------------------
-def augmented_system(home, away, margin, n, weights=None, constraint_first=False):
-    """A = [X; 1^T], rhs = [w*y; 0].  Optionally put the constraint row first."""
+def augmented_system(home, away, margin, n, weights=None, constraint_first=False,
+                     neutral=None):
+    """A = [X; 1^T], rhs = [w*y; 0].  Optionally put the constraint row first.
+
+    If `neutral` (bool per game) is given, A gets the home-field column
+    [w * (not neutral); 0] and the solution is (r_1, ..., r_n, h).
+    """
     w = np.ones(len(home)) if weights is None else np.asarray(weights, float)
     X = incidence_matrix(home, away, n, w)
+    ones = np.ones((1, n))
+    if neutral is not None:
+        X = np.column_stack([X, w * ~np.asarray(neutral, bool)])
+        ones = np.append(ones, 0.0)[None, :]
     rhs = w * np.asarray(margin, float)
     if constraint_first:
-        A = np.vstack([np.ones((1, n)), X])
+        A = np.vstack([ones, X])
         c = np.concatenate([[0.0], rhs])
     else:
-        A = np.vstack([X, np.ones((1, n))])
+        A = np.vstack([X, ones])
         c = np.concatenate([rhs, [0.0]])
     return A, c
 
 
-def massey_qr(home, away, margin, n, weights=None):
-    """Massey ratings by our Householder QR of [X; 1^T] (approach A2)."""
-    A, c = augmented_system(home, away, margin, n, weights)
+def massey_qr(home, away, margin, n, weights=None, neutral=None):
+    """Massey ratings by our Householder QR of [X; 1^T] (approach A2).
+
+    With `neutral` given, returns n + 1 numbers: the ratings and the home edge h.
+    """
+    A, c = augmented_system(home, away, margin, n, weights, neutral=neutral)
     return qr_least_squares(A, c)
 
 

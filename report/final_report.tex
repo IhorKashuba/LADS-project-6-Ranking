@@ -1,0 +1,679 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Linear Algebra -- course project report template, Autumn 2026
+%% Ukrainian Catholic University, Faculty of Applied Sciences,
+%% Data Science Master Programme
+%%
+%% Final report of team Serbin, Kashuba, Melnychuk.
+%% Compile with pdfLaTeX from report/. Needs ../figures/fig_e2.pdf, fig_e3.pdf,
+%% fig_e4.pdf (from scripts/e2_accuracy.py, e3_runtime.py, forecast.py).
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[a4paper,left=20mm,right=20mm,top=20mm,bottom=25mm,
+            headheight=15pt,marginparwidth=16mm]{geometry}
+
+\usepackage[english]{babel}
+\IfFileExists{lmodern.sty}{\usepackage[T1]{fontenc}\usepackage{lmodern}}{}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx}
+\usepackage{caption,subcaption}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{refcount}
+\usepackage[compact]{titlesec}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,citecolor=MidnightBlue,
+            urlcolor=MidnightBlue]{hyperref}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1ex plus 0.3ex minus 0.2ex}{0.5ex plus 0.1ex}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{0.8ex plus 0.2ex minus 0.2ex}{0.3ex}
+\setlist{nosep,leftmargin=1.2em}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\graphicspath{{./}{../figures/}{figures/}}
+\setlength{\emergencystretch}{2em}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%  FILL IN
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\newcommand{\stage}{3}
+
+\newcommand{\reporttitle}{Ranking from pairwise results: Massey's least-squares
+  graph Laplacian versus Colley's Cholesky-factored SPD system}
+\newcommand{\shorttitle}{Massey versus Colley ranking}
+\newcommand{\reportauthors}{Artem \textsc{Serbin}, Ihor \textsc{Kashuba}
+  (contact), Yulian \textsc{Melnychuk}}
+
+\newcommand{\carddomain}{Sports analytics and preference aggregation}
+\newcommand{\cardmethod}{Least squares on graphs; direct solvers (QR, Cholesky)}
+\newcommand{\cardobject}{$X\in\bR^{m\times n}$ (game incidence); $M=X^{\top}X$
+  (graph Laplacian); $C=2I+M$ (SPD)}
+\newcommand{\cardalgorithms}{Own Householder QR of $A=[X;\one^{\top}]$; own
+  Cholesky $C=LL^{\top}$}
+\newcommand{\carddata}{NCAA FBS 2025 (808 games, $n=136$)~\cite{CFBD};
+  Premier League, Bundesliga, La Liga 2015/16~\cite{openfootball}; synthetic
+  graphs with planted ratings}
+\newcommand{\cardcode}{\url{https://github.com/IhorKashuba/LADS-project-6-Ranking}}
+\newcommand{\cardvideo}{\url{https://LINK-TO-RECORDING}}
+
+\newif\ifshowguide
+\showguidefalse
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%  Template machinery
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newcommand{\bR}{\mathbb{R}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\rtrue}{r_{\mathrm{true}}}
+\DeclareMathOperator{\diag}{diag}
+
+\newcommand{\guide}[1]{\ifshowguide\par\smallskip\noindent
+  \colorbox{gray!12}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\itshape
+  \textbf{Guidance.} #1}}\par\smallskip\fi}
+
+\newcommand{\stagename}{\ifcase\stage\or Interim report 1: scoping memo\or
+  Interim report 2: working baseline\or Final report\fi}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\shorttitle}
+\fancyhead[R]{\small\stagename}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\projectcard}{%
+  \noindent
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\bfseries}p{3.5cm}
+                                  >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Domain        & \carddomain \\
+    Method family & \cardmethod \\
+    LA object     & \cardobject \\
+    Algorithms    & \cardalgorithms \\
+    Data          & \carddata \\
+    \ifnum\stage>1 Code & \cardcode \\ \fi
+    \ifnum\stage=3 Recording & \cardvideo \\ \fi
+    \bottomrule
+  \end{tabularx}\par}
+
+\newcommand{\pagelimit}{\ifnum\stage=3 8\else 2\fi}
+\newcommand{\bodystart}{\label{body-start}}
+\newcommand{\bodyend}{\label{body-end}}
+\AtEndDocument{%
+  \refused{body-start}\refused{body-end}%
+  \edef\bodypages{\number\numexpr\getpagerefnumber{body-end}
+    -\getpagerefnumber{body-start}+1\relax}%
+  \typeout{}%
+  \typeout{*** Main body: \bodypages\space page(s); limit \pagelimit.}%
+  \typeout{}%
+  \ifnum\bodypages>\pagelimit\relax
+    \PackageWarningNoLine{LA-template}{Main body has \bodypages\space pages,
+      above the limit of \pagelimit}%
+  \fi}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{2cm}
+  \begin{center}
+    {\Large\bfseries \reporttitle\par}
+    \bigskip
+    {\large \stagename\par}
+    \bigskip
+    {\reportauthors\par}
+    \medskip
+    {Linear Algebra for Data Science, Data Science Master Programme\\
+     Faculty of Applied Sciences, Ukrainian Catholic University\\
+     21~December 2026\par}
+  \end{center}
+  \vspace{1.5cm}
+  \projectcard
+\end{titlepage}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\bodystart
+\begin{abstract}
+\noindent
+We rate $n$ teams from the results of $m$ games, an overdetermined and
+rank-deficient problem whose structure is a graph. Massey's method is least
+squares with the game-incidence matrix $X$ ($M=X^{\top}X$ is the Laplacian
+of the schedule); Colley's method is a linear system with the symmetric
+positive definite matrix $C=2I+M$. We solve the first with our own
+Householder QR of $A=[X;\one^{\top}]$ and the second with our own Cholesky
+factorization, and compare both with LAPACK through NumPy and SciPy. On every
+real instance (NCAA FBS 2025 and three soccer league-seasons, all partial
+seasons) our solvers agree with the library to $5\cdot10^{-15}$, and the
+predictions $\kappa(C)=1+\lambda_n(M)/2\le 1+d_{\max}$ and
+$\kappa(A)=\sqrt{\max(n,\lambda_n)/\min(n,\lambda_2)}$ hold. On graphs close
+to disconnection the normal equations lose $2\log_{10}\kappa$ digits, while
+QR loses $\log_{10}\kappa$ or nothing with exact margins but also
+$2\log_{10}\kappa$ with noisy ones. Massey with a home-field term predicts FBS
+margins better than a constant home edge from week~6 on (RMSE 15.2 versus 20.4
+points after 11 weeks). The main limitation: neither method predicts winners
+significantly better than the simple win-percentage rule.
+\end{abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Problem and motivation}
+\label{sec:problem}
+
+\textbf{Input.} A season so far: $m$ finished games among $n$ teams; game $k$
+has a home team $i_k$, an away team $j_k$, and the margin
+$y_k=(\text{home points})-(\text{away points})$. Most pairs of teams never meet.
+\textbf{Output.} A rating vector $r\in\bR^n$. Sorting $r$ gives a ranking, and
+for Massey's method $r_i-r_j$ is a predicted margin for \emph{any} pair,
+including pairs that have not played.
+
+\textbf{Why it matters.} An FBS team plays about 12 FBS opponents out of 135,
+mostly inside its conference, so win percentages of teams in different
+conferences cannot be compared directly; a rating must pass information along
+chains of games, which is a global linear-algebra computation. The same
+systems rate players in online ladders and aggregate pairwise preferences.
+Early in a season the graph of games is sparse or even disconnected, and the
+question of when a rating is defined, and how accurately it can be computed,
+is exactly a question about the matrices below.
+
+\textbf{Approaches in the literature.} Massey~\cite{Massey} fits $r$ by least
+squares to the margins and fixes the free constant by the extra equation
+$\sum_i r_i=0$. Colley~\cite{Colley} uses only wins and losses, starts each
+team at $1/2$ (Laplace's rule of succession) and arrives at the SPD system
+$Cr=b$; his ratings were one of the computer rankings of the former BCS.
+Bozzo and Franceschet~\cite{Bozzo} read Massey's matrix as the Laplacian of the
+game graph and relate the ratings to its spectrum. Iterative ratings such as
+Elo update after every game; the Elo ratings published with our FBS data serve
+as an outside benchmark in \S\ref{sec:e4}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Linear-algebra formulation}
+\label{sec:formulation}
+
+\textbf{The matrices.} Row $k$ of $X\in\bR^{m\times n}$ is
+$e_{i_k}^{\top}-e_{j_k}^{\top}$, so $(Xr)_k=r_{i_k}-r_{j_k}$ and $X\one=0$.
+$X$ is sparse (2 non-zeros per row); for FBS, $m=808$ and $n=136$. Its Gram
+matrix $M=X^{\top}X=D-W$ has the numbers of games $d_i$ on the diagonal and
+$-w_{ij}$ (games between $i$ and $j$) off it: the Laplacian of the game graph,
+symmetric and positive semidefinite since $x^{\top}Mx=\|Xx\|^2=\sum_k
+(x_{i_k}-x_{j_k})^2$. Let $0=\lambda_1\le\lambda_2\le\dots\le\lambda_n$ be its
+eigenvalues. The quadratic form vanishes exactly for $x$ constant on every
+connected component, so $\ker X=\ker M=\operatorname{span}\{\one\}$ if and only
+if the graph is connected, i.e.\ $\lambda_2>0$ (the algebraic connectivity)
+\cite{Bozzo,Strang}. A game of weight $w$ gets the row
+$\sqrt w(e_i-e_j)^{\top}$, which puts $w$ on edge $(i,j)$ of $M$.
+
+\textbf{Massey} (unknowns $r\in\bR^n$): $\min_r\|Xr-y\|_2$ subject to
+$\one^{\top}r=0$. With the constraint as an extra equation, this is the
+ordinary least-squares problem
+\[
+  A r\approx\begin{bmatrix}y\\0\end{bmatrix},\qquad
+  A=\begin{bmatrix}X\\ \one^{\top}\end{bmatrix}\in\bR^{(m+1)\times n}.
+\]
+With a home-field term we add a column: $(Xr)_k+h$ for games with a home side,
+so the unknowns are $(r,h)$. \textbf{Colley} (unknowns $r\in\bR^n$): $Cr=b$
+with $C=2I+M$ and $b_i=1+(\text{wins}_i-\text{losses}_i)/2$; a draw enters $M$
+but not $b$.
+
+\textbf{Three predictions, made before measuring} (interim report~1).
+\textbf{P1.} For a connected graph the least-squares solution of
+$Ar\approx[y;0]$ is the pseudo-inverse solution $X^{+}y$ and also solves
+$(M+\one\one^{\top})r=X^{\top}y$.
+\emph{Proof.} $A$ has full column rank, since $Ax=0$ needs $x\in\ker X$ and
+$\one^{\top}x=0$, so $x=0$. Its normal equations are $(M+\one\one^{\top})r=
+X^{\top}y$. Multiplying by $\one^{\top}$ and using $\one^{\top}M=0$ and
+$\one^{\top}X^{\top}=(X\one)^{\top}=0$ gives $n\,\one^{\top}r=0$, so the extra
+equation is satisfied exactly and $Mr=X^{\top}y$: $r$ is a least-squares
+solution of $Xr\approx y$. All of those are $X^{+}y+\alpha\one$, and $X^{+}y$
+lies in the row space of $X$, which is orthogonal to $\ker X\ni\one$, so the
+one with $\one^{\top}r=0$ is $X^{+}y$~\cite[\S7.4]{Strang}. $\square$
+
+\textbf{P2.} For every schedule, connected or not,
+$\kappa_2(C)=1+\lambda_n/2\le1+d_{\max}$.
+\emph{Proof.} $C$ and $M$ have the same eigenvectors and
+$\lambda_i(C)=2+\lambda_i$; $\lambda_1=0$ gives $\lambda_{\min}(C)=2$. By
+Gershgorin, every eigenvalue of $M$ lies within $d_i$ of some $d_i$, so
+$\lambda_n\le2d_{\max}$. $\square$ So $C$ is SPD, never singular, and its
+conditioning does not depend on $n$ or on $\lambda_2$.
+
+\textbf{P3.} $\kappa_2(A)=\sqrt{\max(n,\lambda_n)/\min(n,\lambda_2)}$.
+\emph{Proof.} $A^{\top}A=M+\one\one^{\top}$ maps $\one$ to $n\one$ and every
+eigenvector $v_i\perp\one$ of $M$ to $\lambda_iv_i$; the singular values of
+$A$ are the square roots of these $n$ eigenvalues. $\square$
+As the graph approaches disconnection, $\lambda_2\to0$ and $\kappa(A)\to\infty$.
+Consequences for accuracy: forming $A^{\top}A$ squares the condition number,
+so the normal equations should lose about $2\log_{10}\kappa$ digits;
+Householder QR is backward stable, and the least-squares perturbation bound
+gives a relative error of order $u(\kappa+\kappa^2\tan\theta)$, where
+$\tan\theta=\|\text{residual}\|/\|Ar\|$ and $u=1.1\cdot10^{-16}$
+\cite[Ch.~19--20]{Higham}. With exact margins ($\theta=0$) QR should lose
+$\log_{10}\kappa$ digits; with noisy margins the $\kappa^2$ term returns.
+
+\textbf{Why this structure suggests our methods.} Massey's problem is
+overdetermined ($m\approx6n$) least squares with one known null vector:
+an orthogonal factorization of $A$ avoids squaring $\kappa$ and its triangular
+factor shows a rank deficiency directly. Colley's matrix is SPD for every
+schedule, so the cheapest stable direct method, Cholesky without pivoting,
+applies, at about $1/34$ of the flops of QR for $m=6n$. Both factor dense
+matrices of size about $n$, which is small for one season ($n\le136$).
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Householder QR for Massey}
+\textbf{Idea.} A reflection $H=I-2vv^{\top}/(v^{\top}v)$ is symmetric and
+orthogonal. Choosing $v=x+\operatorname{sign}(x_1)\|x\|e_1$ maps $x$ to
+$-\operatorname{sign}(x_1)\|x\|e_1$; the sign avoids cancellation in $v_1$.
+Applying such reflections to columns $1,\dots,n$ below the diagonal gives
+$Q^{\top}A=\begin{bmatrix}R\\0\end{bmatrix}$ with $R$ upper triangular. Because
+$Q^{\top}$ keeps 2-norms,
+$\|Ar-c\|^2=\|Rr-(Q^{\top}c)_{1:n}\|^2+\|(Q^{\top}c)_{n+1:m+1}\|^2$, so the
+least-squares solution is found by back substitution with $R$. We never form
+$Q$: we keep the unit vectors $v$ and apply them to $c$.
+\textbf{Claims} (sketched; proofs in~\cite[Ch.~19]{Higham},
+\cite[\S11.1]{Strang}): the computed $R$ is the exact factor of a matrix
+$A+\Delta A$ with $\|\Delta A\|\le c\,mn\,u\|A\|$ (backward stability), and the
+computed $Q$ is orthogonal to rounding level. \textbf{Rank test.} If the graph
+is disconnected, $A$ is rank deficient and some $|r_{kk}|$ is at rounding
+level; we stop when $|r_{kk}|\le\max(m,n)\,u\max_i|r_{ii}|$.
+
+\textbf{Cost.} Step $k$ updates an $(m+1-k)\times(n-k)$ block with one product
+$v^{\top}B$ and one rank-one update, $4(m+1-k)(n-k)$ flops, so
+$2(m+1)n^2-\tfrac23n^3\approx11.3\,n^3$ flops for $m=6n$. Back substitution
+adds $n^2$. \textbf{Memory}: the dense $A$, $(m+1)n$ numbers, although 99\% of
+$X$ is zero for $n=136$; our rank-one update also builds a temporary block of
+the same size, so we predict a peak of $2(m+1)n\cdot8$ bytes.
+\textbf{When it fails or becomes slow}: (i) disconnected graph: no unique
+solution, caught by the rank test; (ii) $\lambda_2\to0$ with weighted games:
+large $\kappa(A)$ (P3); (iii) dense storage: at $n=10^4$, $m=6n$, $A$ alone
+needs 4.8\,GB; (iv) the rank-one updates are matrix--vector operations, limited
+by memory bandwidth rather than by flops.
+
+\subsection{Cholesky for Colley}
+\textbf{Idea.} Write $C=\begin{bmatrix}c_{11}&c^{\top}\\c&C_{22}\end{bmatrix}$.
+Then $C=LL^{\top}$ with first column $l_{11}=\sqrt{c_{11}}$, $l=c/l_{11}$, and
+the rest is the factor of the Schur complement $S=C_{22}-cc^{\top}/c_{11}$.
+\textbf{Claim} (proved): if $C$ is SPD, $c_{11}=e_1^{\top}Ce_1>0$ and $S$ is SPD
+(for $z\ne0$ take $x=(-c^{\top}z/c_{11},z)$; then $z^{\top}Sz=x^{\top}Cx>0$),
+so by induction all pivots are positive and $L$ exists without pivoting
+\cite[\S6.5]{Strang}. Our code computes column $j$ from the columns before
+it: $l_{jj}=\sqrt{c_{jj}-\sum_{k<j}l_{jk}^2}$ and
+$l_{ij}=(c_{ij}-\sum_{k<j}l_{ik}l_{jk})/l_{jj}$, then solves $Lz=b$ and
+$L^{\top}r=z$. \textbf{Stability}: the diagonal relation gives
+$l_{jk}^2\le c_{jj}=2+d_j$, so no entry of $L$ can grow; this is why no pivoting
+is needed. \textbf{Cost}: $\sum_j2(n-j)j\approx\tfrac13n^3$ flops plus $2n^2$
+for the two solves; memory $n^2$ numbers for $L$ (we predict $8n^2$ bytes).
+\textbf{When it fails}: never for a Colley matrix, whatever the schedule; it
+only becomes slow ($n^3/3$) for very large $n$. Its weakness is the model, not
+the algebra: margins are ignored.
+
+\subsection{Comparison methods}
+The \emph{normal equations} $(M+\one\one^{\top})r=X^{\top}y$ solved with our
+Cholesky (P1) show what squaring $\kappa$ costs. Library references from NumPy and SciPy
+\cite{numpy,scipy}: \texttt{lstsq} (SVD based, LAPACK \texttt{gelsd}),
+\texttt{scipy.linalg.qr} (Householder, LAPACK \texttt{geqrf}) followed by a
+triangular solve, and \texttt{cho\_factor} with \texttt{cho\_solve}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Implementation and experiments}
+\label{sec:experiments}
+
+\textbf{What we implemented} (package \texttt{ranking/}, the code of interim
+report~2 extended): assembly of $X$, $M$, $C$, $b$ and the connected components;
+Householder QR, $Q^{\top}c$, the rank test and least squares; Cholesky; forward
+and back substitution (\texttt{linalg.py}, unchanged since report~2). New for
+this report: the home-field column, the soccer loader, the 60-digit reference
+for E2, the memory and LAPACK-QR measurements in E3, and the forecasting test
+on all four data sets with Elo as a benchmark. Only NumPy array operations
+(products, norms) are used inside them. \textbf{What we called}: the library
+routines above, and \texttt{cond}, \texttt{eigvalsh}, \texttt{pinv} for
+measuring. Exact reference solutions in E2 come from \texttt{mpmath} at 60
+digits~\cite{mpmath}. Every figure and table is produced by one script named in
+its caption; 14 unit tests check the code against hand-computed answers.
+
+\textbf{Data.} \emph{FBS 2025}~\cite{CFBD}: all 808 completed games between FBS
+teams ($n=136$), weeks 1--16 and the post-season as week 17; 64 games on a
+neutral field; file pinned by commit and SHA-256. \emph{Soccer}: Premier League
+(380 games, $n=20$), Bundesliga (306, $n=18$) and La Liga (380, $n=20$),
+season 2015/16, one league at a time, week = matchday~\cite{openfootball}. The
+Kaggle database planned in report~1 needs an account, so we took the same
+seasons from openfootball. \emph{Synthetic}: random schedules and two
+conferences joined by one weighted game, with planted ratings.
+
+\textbf{Metrics.} Relative 2-norm errors against a known answer, against the
+library, and against the 60-digit solution; $\kappa_2$ of the matrices we
+factor; runtime (best and worst of 3 runs) against the predicted flops; peak
+memory (\texttt{tracemalloc}); for forecasts, RMSE of margins and the share of
+correctly predicted winners, with 95\% paired bootstrap intervals (5000
+resamples of the test games, as in report~2). Machine, as in report~2: laptop with an Intel Core
+i5-13450HX, 16\,GB, Windows, Python 3.13.5, NumPy 2.5.5, SciPy 1.18.1, plugged in
+and otherwise idle.
+
+\subsection{E1: correctness and the predictions on real data}
+Table~\ref{tab:checks} shows that both factorizations are backward stable to
+a few units of $u$ and agree with the library and with hand-computed and
+planted answers. For three teams (A beats B by 3, B beats C by 2, A beats C by
+5), by hand $r_{\mathrm{Massey}}=(8,-1,-7)/3$ and, from $C=5I-\one\one^{\top}$
+and $b=(2,1,0)$, $r_{\mathrm{Colley}}=(0.7,0.5,0.3)$. P1, P2 and the P3 formula
+hold on every instance. \textbf{Criterion S1} ($10^{-10}$ agreement with the
+library) holds on every connected partial season: FBS weeks 4--17 and every
+matchday of the three leagues (119 instances), with maximal differences
+$4.9\cdot10^{-15}$ (Massey), $4.9\cdot10^{-15}$ (Massey with home term) and
+$1.2\cdot10^{-15}$ (Colley), at $\kappa(A)\le31$. After weeks 1, 2, 3 the FBS
+graph has 88, 38 and 4 components: Massey is undefined and our rank test stops,
+while Colley runs. On the full season the two rankings are close (Spearman
+0.88) and agree on the leader, Indiana (15--0 against FBS teams).
+
+\begin{table}[t]
+  \centering\footnotesize\setlength{\tabcolsep}{3pt}
+  \caption{E1: correctness ($u=1.1\cdot10^{-16}$; relative errors, 2-norm).
+    $A=[X;\one^{\top}]$; NE: normal equations. Planted: random schedule, 12 games per team,
+    $y=X\rtrue$ and $b=C c_{\mathrm{true}}$. P3 formula:
+    $\sqrt{\max(n,\lambda_n)/\min(n,\lambda_2)}$. Script:
+    \texttt{scripts/checks.py}; digits near $u$ vary between machines.}
+  \label{tab:checks}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    & 3 teams (hand) & planted & FBS 2025 & EPL 2015/16\\
+    \midrule
+    % numbers from results/table1_checks.txt
+$n$\,;\ $m$ & 3\,;\ 3 & 136\,;\ 816 & 136\,;\ 808 & 20\,;\ 380 \\
+$\kappa_2(A)$ & 1.00 & 5.43 & 7.75 & 1.41 \\
+P3: $\sqrt{\max(n,\lambda_n)/\min(n,\lambda_2)}$ & 1.00 & 5.43 & 7.75 & 1.41 \\
+$\|Q^{\top}Q-I\|_2$ & $2.3{\cdot}10^{-16}$ & $1.8{\cdot}10^{-15}$ & $1.5{\cdot}10^{-15}$ & $1.2{\cdot}10^{-15}$ \\
+$\|QR-A\|_2/\|A\|_2$ & $3.0{\cdot}10^{-16}$ & $8.0{\cdot}10^{-16}$ & $7.4{\cdot}10^{-16}$ & $1.3{\cdot}10^{-15}$ \\
+Massey (QR) vs.\ truth & $1.3{\cdot}10^{-16}$ & $5.9{\cdot}10^{-16}$ & -- & -- \\
+Massey (QR) vs.\ \texttt{lstsq} & $2.5{\cdot}10^{-16}$ & $2.5{\cdot}10^{-15}$ & $2.1{\cdot}10^{-15}$ & $8.0{\cdot}10^{-16}$ \\
+P1: NE and $X^{+}y$ vs.\ QR & $3.0{\cdot}10^{-16}$ & $2.5{\cdot}10^{-15}$ & $2.0{\cdot}10^{-15}$ & $6.0{\cdot}10^{-16}$ \\
+$\|LL^{\top}-C\|_2/\|C\|_2$ & 0 & $2.9{\cdot}10^{-16}$ & $1.8{\cdot}10^{-16}$ & $2.4{\cdot}10^{-16}$ \\
+Colley (Cholesky) vs.\ truth & 0 & $1.7{\cdot}10^{-16}$ & -- & -- \\
+Colley vs.\ \texttt{cho\_solve} & $2.2{\cdot}10^{-16}$ & $2.7{\cdot}10^{-16}$ & $2.4{\cdot}10^{-16}$ & $3.8{\cdot}10^{-16}$ \\
+$\kappa_2(C)$ & 2.50 & 12.43 & 10.44 & 21.00 \\
+P2: $1+\lambda_n/2$ & 2.50 & 12.43 & 10.44 & 21.00 \\
+P2 bound: $1+d_{\max}$ & 3 & 20 & 16 & 39 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{E2: accuracy close to disconnection (P3)}
+As in report~2, two 16-team round robins are joined by one game of weight
+$\eps$ (33 values from 1 to $10^{-16}$), so $\lambda_2\approx\eps/8$ and
+$\kappa(A)$ grows from 17 to $1.6\cdot10^{9}$. New: for each $\eps$ and 5
+planted rating vectors we compare every method with the exact least-squares
+solution of the same stored problem (60 digits), which is the right reference
+also with noisy margins (Fig.~\ref{fig:e2}; slopes of
+$\log_{10}$ error against $\log_{10}\kappa$ fitted for $\kappa>10$).
+\emph{Exact margins:} normal equations slope 2.03 (error 9.3, i.e.\ no correct
+digit, at $\kappa=1.6\cdot10^9$), \texttt{lstsq} 0.94, our QR with the bridge
+game placed first 0.99: as predicted. Our QR with the bridge game last (its
+natural position) has slope 0.06 and error $2.4\cdot10^{-15}$, better than
+predicted, as in report~2. \emph{Noisy margins} ($\sigma=5$ points), the case
+left open in report~2: every least-squares solver, ours included, follows
+$u\kappa^2$ (slopes 1.95--2.01), the $\kappa^2\tan\theta$ term of P3. Colley's
+solvers stay at $2\cdot10^{-16}$--$5\cdot10^{-16}$ for every $\eps$, with
+$\kappa(C)\le9.94$ (P2).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_e2.pdf}
+  \caption{E2: error against the exact least-squares solution versus
+    $\kappa_2(A)$; median of 5 planted rating vectors, band = min to max;
+    filled markers: our code, open: library. (a)~With exact margins the
+    normal equations follow $u\kappa^2$ and \texttt{lstsq} $u\kappa$; our QR
+    stays at rounding level when the weak game is the last row.
+    (b)~With noise every least-squares solver follows $u\kappa^2$; the dashed
+    line is the statistical error of the exact solution against the planted
+    ratings. Colley is unaffected. Script: \texttt{scripts/e2\_accuracy.py}.}
+  \label{fig:e2}
+\end{figure}
+
+\subsection{E3: runtime and memory against the predicted cost}
+Report~2 timed $n\le1000$; now random connected schedules with $m=6n$ go to
+$n=2000$ (QR) and 3000 (Cholesky), with LAPACK's Householder QR as the
+like-for-like reference (Fig.~\ref{fig:e3}). Log--log slopes for $n\ge500$: our
+QR 2.96, our Cholesky 2.58, \texttt{scipy} QR 2.34, \texttt{lstsq} 2.39,
+\texttt{cho\_factor} 2.11; predicted 3. Our QR runs at a constant
+0.67--0.68\,Gflop/s, so it follows $n^3$ exactly: 133\,s at $n=2000$ (worst run
+136\,s), 54 times the LAPACK QR (2.5\,s). Our Cholesky takes 0.53\,s at
+$n=3000$, twice LAPACK. At $n=1000$ our QR is 469 times slower than our Cholesky
+although it needs only 34 times more flops. \textbf{Memory}: our Cholesky peaks
+at 8.02\,MB against 8.00 predicted; our QR at 144\,MB against 96 predicted at
+$n=1000$, exactly 1.5 times the prediction for every $n$ (explained in
+\S\ref{sec:discussion}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.66\linewidth]{fig_e3.pdf}
+  \caption{E3: runtime against $n$ (random connected schedules, $m=6n$); best
+    of 3 runs, the bar reaches the slowest. Filled: our code, open: library.
+    QR (blue) needs $2(m{+}1)n^2-\frac23n^3\approx11.3n^3$ flops, Cholesky
+    (green) $n^3/3$. Script: \texttt{scripts/e3\_runtime.py}.}
+  \label{fig:e3}
+\end{figure}
+
+\subsection{E4: forecasting (criterion S3)}
+\label{sec:e4}
+For each $k$ with a connected graph we fit on weeks $1,\dots,k$ and predict all
+later games. Margin baseline \textbf{B0}, as in report~2: the mean home margin of the
+training games, for every game. Winner baseline \textbf{B1}: the team
+with the better win percentage so far (ties: home team); draws are excluded.
+For FBS we add the CFBD \textbf{Elo} rating of each team after week $k$
+\cite{CFBD}; Elo also uses earlier seasons and games against non-FBS teams, so
+it has more information than our methods. S3 asks for a 95\% interval above 0.
+
+\emph{FBS} (Fig.~\ref{fig:e4}, Table~\ref{tab:e4}): Massey with the home term beats B0 on margins for every $k$ from 6 to 13 (without it, from 7, as in report~2), for example
+after 11 weeks RMSE 15.2 against 20.4 points; the fitted home edge is 2.2--3.6 points. On winners it
+is never significantly better than B1, and Colley neither. Massey and Elo are never significantly different;
+only for $k=15,16$ (47 and 46 bowl and final games) does the interval reach 0
+in Elo's favour. \emph{Soccer}: in La Liga Massey with home term
+beats B0 for $k=6$--28 (except 8) and B1 for $k=7$ and 10--14; in the
+Bundesliga it beats B0 for 7 values of $k$ between 18 and 25 and B1 at four
+scattered $k$; in the Premier League it beats B0 only at 6 values of $k$ after
+matchday 20, and never B1. Without the home column Massey never beats B0 in
+these two leagues: the home edge is a large part of a soccer margin. Colley
+never beats B1 in any league (it is worse at one $k$ in two leagues).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_e4.pdf}
+  \caption{E4 on FBS 2025, fit on weeks $1..k$, test on all later games.
+    (a)~Margin RMSE; ticks mark the $k$ where the 95\% bootstrap interval of
+    the MSE gain over B0 lies above 0. B0 drops at $k=14$ because the
+    remaining games (finals, bowls) are closer. (b)~Winner accuracy; after
+    $k=13$ fewer than 60 games remain. Script: \texttt{scripts/forecast.py}.}
+  \label{fig:e4}
+\end{figure}
+
+\begin{table}[t]
+  \centering\footnotesize\setlength{\tabcolsep}{3pt}
+  \caption{E4 at one third and two thirds of each season. RMSE of margins in
+    points (FBS) or goals (soccer); CI: 95\% paired bootstrap interval of
+    $\mathrm{MSE}(\mathrm{B0})-\mathrm{MSE}(\text{Massey+home})$; accuracy:
+    correctly predicted winners in \%, draws excluded.
+    Script: \texttt{scripts/forecast.py}.}
+  \label{tab:e4}
+  \begin{tabular}{@{}lrrrrrcrrrr@{}}
+    \toprule
+    & & & \multicolumn{3}{c}{RMSE} & & \multicolumn{4}{c}{winner accuracy}\\
+    \cmidrule(lr){4-6}\cmidrule(l){8-11}
+    data & $k$ & test & Massey & +home & B0 & CI of gain & +home & Colley & B1 & Elo\\
+    \midrule
+    % rows copied from results/forecast_table.tex
+FBS & 5 & 562 & 19.6 & 19.2 & 19.9 & $[-30,\,82]$ & 66.0 & 64.9 & 64.1 & 68.7 \\
+ & 11 & 241 & 15.4 & 15.2 & 20.4 & $[124,\,252]$ & 73.0 & 66.4 & 67.2 & 72.6 \\
+EPL & 12 & 260 & 1.78 & 1.76 & 1.74 & $[-0.52,\,0.40]$ & 62.4 & 62.9 & 64.0 & -- \\
+ & 25 & 130 & 1.75 & 1.72 & 1.84 & $[-0.09,\,0.95]$ & 65.3 & 68.4 & 67.4 & -- \\
+Bundesliga & 11 & 207 & 1.77 & 1.75 & 1.83 & $[-0.20,\,0.76]$ & 64.7 & 65.4 & 66.0 & -- \\
+ & 22 & 108 & 1.72 & 1.68 & 1.86 & $[0.05,\,1.24]$ & 68.3 & 61.0 & 62.2 & -- \\
+La Liga & 12 & 260 & 1.83 & 1.76 & 2.06 & $[0.66,\,1.69]$ & 71.2 & 63.1 & 64.6 & -- \\
+ & 25 & 130 & 1.85 & 1.80 & 2.13 & $[0.43,\,2.23]$ & 64.7 & 64.7 & 61.8 & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Discussion and limitations}
+\label{sec:discussion}
+
+\textbf{Predictions that held.} P1, P2 and the P3 formula hold on every
+instance. The digit losses predicted by P3 hold for the normal equations
+($2\log_{10}\kappa$), for \texttt{lstsq} ($\log_{10}\kappa$) and, with noisy
+margins, for every solver ($2\log_{10}\kappa$). The flop count predicts the
+growth of our QR exactly (slope 2.96) and the memory of our Cholesky. Disconnection is
+detected as predicted (FBS weeks 1--3, and the 3-team example doubled in the unit tests).
+
+\textbf{Surprises, explained.} \emph{(1) QR beats its prediction with exact
+margins.} The ill-conditioning of $A$ in E2 is in the size of one row: the
+bridge row is $\sqrt\eps$ times the others. Householder QR is accurate for such
+row-scaled problems when the small rows come last, so that they are not
+combined with large ones in the first reflections~\cite[Ch.~19]{Higham}; moved
+to the top, the same row gives the predicted $u\kappa$. With noise the
+$\kappa^2\tan\theta$ term dominates and the row order no longer helps.
+\emph{(2) Large $\kappa$ needs weights.} With unit weights a connected schedule
+cannot have a tiny $\lambda_2$: FBS has $\kappa(A)\le31$ in every week. Large
+$\kappa$ appears only with very small game weights ($\kappa>10^4$ needs
+$\eps<3\cdot10^{-6}$), so on real schedules all solvers are equally accurate; the real
+failure is disconnection, where Massey is undefined and Colley still answers.
+In E2 the numerical error of our QR exceeds the statistical error of the exact
+solution (0.25) only from $\kappa\approx9\cdot10^8$. \emph{(3) Slopes below 3, and QR slower than the flop ratio says.} LAPACK
+and our Cholesky gain speed per flop as $n$ grows (LAPACK QR 19 to 37,
+our Cholesky 9 to 17\,Gflop/s): larger blocks keep more of the laptop's cores
+busy, so their slopes are 2.1--2.6, as already seen in report~2. Our QR is
+built from rank-one updates, which read and write the whole active block for
+every column; it stays at 0.68\,Gflop/s for every $n$, hence the exact $n^3$
+and the factor 469 instead of 34. \emph{(3a) QR memory 1.5 times the
+prediction.} In \texttt{A[k:,k:] -= 2.0*np.outer(v, w)} NumPy creates one
+temporary block for the outer product and a second one for the product with
+2.0, so the copy of $A$ and two blocks give $3(m{+}1)n\cdot8$ bytes, which is
+exactly 144\,MB at $n=1000$. On Linux NumPy can reuse the first temporary
+(we measured 101\,MB on a Linux machine), on Windows it cannot; writing
+\texttt{np.outer(2.0*v, w)} would avoid the second block. \emph{(4) Colley ratings outside $(0,1)$.} Report~1 claimed
+$r_i\in(0,1)$; two FBS teams fall outside (Indiana: 1.085). Only
+$\one^{\top}r=n/2$ is guaranteed ($\one^{\top}C=2\one^{\top}$,
+$\one^{\top}b=n$), measured to $1.4\cdot10^{-15}$. \emph{(5) Library tolerance.}
+\texttt{numpy.linalg.pinv} with its default cut-off $10^{-15}\sigma_{\max}$ did
+not drop the zero singular value of $X$ for FBS (computed as $1.1\cdot10^{-15}$)
+and returned ratings of norm $6\cdot10^{14}$; with $10^{-10}$, as in our checks, it
+agrees with our QR to $2\cdot10^{-15}$. \emph{(6) Forecasts get worse late in the FBS season}
+because the remaining games are conference finals and bowls between strong,
+evenly matched teams. Elo, with priors from earlier seasons, is better there
+(69.6\% against 54.3\% at $k=16$, 46 games; the interval just reaches 0).
+
+\textbf{Limitations.} Our dense QR ignores the sparsity of $X$; a sparse QR or
+CG on $M$ would be needed for $n\sim10^4$. E2 uses one synthetic topology. The
+bootstrap treats test games as independent and we test many values of $k$, so
+isolated significant $k$ (Bundesliga winners) may be chance. Ratings are frozen
+after week $k$; Elo is updated with more information. Runtimes come from one laptop and vary between runs (one
+earlier run, with the laptop busy, had to be repeated).
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Conclusion}
+\label{sec:conclusion}
+
+We formulated two rating methods as least squares with a graph Laplacian and as
+an SPD system, implemented Householder QR and Cholesky ourselves, and checked
+them against LAPACK on 119 real partial seasons and on synthetic graphs. The
+structure explains the behaviour: Colley's matrix is always well conditioned
+($\kappa\le1+d_{\max}$) and cheap to factor, while Massey's problem is
+undefined on a disconnected graph and ill-conditioned only near disconnection,
+where the normal equations lose twice as many digits as QR. Massey with a
+home-field term clearly predicts FBS margins better than a constant home edge,
+but neither method predicts winners better than win percentage.
+\textbf{Main difficulties}: a dataset that went offline, and separating
+rounding error from the statistical error in the noisy case, which needed a
+60-digit reference. \textbf{Next}: a sparse solver (CG on $M$, or sparse QR)
+for large graphs, and time-decay weights, which are exactly the situation in
+which $\kappa(A)$ becomes large.
+
+\bodyend
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{thebibliography}{9}
+\small\raggedright
+
+\bibitem{Colley}
+W.~N.~Colley, \emph{Colley's Bias Free College Football Ranking Method: The
+Colley Matrix Explained}, 2002.
+\url{https://www.colleyrankings.com/matrate.pdf}
+
+\bibitem{Massey}
+K.~Massey, \emph{Statistical Models Applied to the Rating of Sports Teams},
+Honors project, Bluefield College, 1997, Ch.~4.
+\url{https://masseyratings.com/theory/massey97.pdf}
+
+\bibitem{Bozzo}
+E.~Bozzo, M.~Franceschet, The Massey's method for sport rating: a network
+science perspective, arXiv:1701.03363, 2017.
+\url{https://arxiv.org/abs/1701.03363}
+
+\bibitem{Strang}
+G.~Strang, \emph{Introduction to Linear Algebra}, 5th ed.,
+Wellesley--Cambridge Press, 2016, \S\S4.3, 6.5, 7.4, 10.1, 11.1--11.3.
+
+\bibitem{Higham}
+N.~J.~Higham, \emph{Accuracy and Stability of Numerical Algorithms}, 2nd ed.,
+SIAM, 2002, Ch.~19--20.
+\href{https://doi.org/10.1137/1.9780898718027}{doi:10.1137/1.9780898718027}.
+
+\bibitem{CFBD}
+CollegeFootballData.com game results and Elo ratings, 2025 season, as exported
+in \texttt{schedules/csv/cfb\_schedules\_2025.csv} of
+\url{https://github.com/sportsdataverse/cfbfastR-data}, commit
+\texttt{50f25f5} (SHA-256 \texttt{bfecf10b\ldots}).
+
+\bibitem{openfootball}
+openfootball, \emph{football.json}, files \texttt{2015-16/en.1.json},
+\texttt{de.1.json}, \texttt{es.1.json},
+\url{https://github.com/openfootball/football.json}, commit \texttt{2545208}.
+
+\bibitem{numpy}
+C.~R.~Harris et al., Array programming with NumPy, \emph{Nature} 585 (2020)
+357--362. \href{https://doi.org/10.1038/s41586-020-2649-2}{doi:10.1038/s41586-020-2649-2}.
+
+\bibitem{scipy}
+P.~Virtanen et al., SciPy 1.0: fundamental algorithms for scientific computing
+in Python, \emph{Nature Methods} 17 (2020) 261--272.
+\href{https://doi.org/10.1038/s41592-019-0686-2}{doi:10.1038/s41592-019-0686-2}.
+
+\bibitem{mpmath}
+The mpmath development team, \emph{mpmath: a Python library for
+arbitrary-precision floating-point arithmetic}, version 1.4.1.
+\url{https://mpmath.org}
+
+\end{thebibliography}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\appendix
+\section{Contribution statement}
+\textbf{Ihor Kashuba} (contact person): data pipeline and data checks
+(\texttt{ranking/data.py}, \texttt{scripts/download\_data.py}, the soccer loader),
+Householder QR and Massey (\texttt{linalg.py}: QR part; \texttt{models.py}: Massey and
+the home-field column), experiment E2 with the 60-digit reference
+(\texttt{scripts/e2\_accuracy.py}).
+\textbf{Artem Serbin}: Cholesky, triangular solves and Colley (\texttt{linalg.py}:
+Cholesky part; \texttt{models.py}: Colley), experiment E3 with the memory
+measurements (\texttt{scripts/e3\_runtime.py}).
+\textbf{Yulian Melnychuk}: baselines and forecasting (\texttt{scripts/forecast.py}),
+experiment E4 with Elo, figures, \texttt{README}.
+\textbf{All}: E1 (\texttt{scripts/checks.py}) and unit tests, the report (each the
+sections on their own part), the recording, and review of each other's code.
+Every member can explain every equation and every line of the core code. This
+statement is agreed by all three members.
+
+\section{AI-use statement}
+We used Claude (Anthropic) for help with code (writing and debugging parts of
+the experiment scripts and the package), for drafting and language editing of
+the report and the slides, and for checking our derivations. All numbers in the
+report were produced by our code, which we ran and checked; all references were
+read by us. We did not use AI tools for finding literature.
+
+\end{document}
