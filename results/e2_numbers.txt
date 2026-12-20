@@ -1,0 +1,22 @@
+E2: relative error against the 60-digit least-squares solution
+median over seeds [2026, 2027, 2028, 2029, 2030]; slopes of log10(median error) vs log10(kappa) for kappa > 10
+
+sigma = 0: kappa 16.9 .. 1.6e+09
+  ne          slope  2.03   median error at kappa 1.6e+05: 1.4e-07, at 1.6e+09: 9.3e+00
+  lstsq       slope  0.94   median error at kappa 1.6e+05: 1.4e-12, at 1.6e+09: 7.7e-09
+  qr          slope  0.06   median error at kappa 1.6e+05: 3.0e-16, at 1.6e+09: 2.4e-15
+  qr_first    slope  0.99   median error at kappa 1.6e+05: 2.3e-12, at 1.6e+09: 1.1e-08
+  colley      slope -0.04   median error at kappa 1.6e+05: 2.2e-16, at 1.6e+09: 2.0e-16
+  colley_lib  slope  0.00   median error at kappa 1.6e+05: 2.3e-16, at 1.6e+09: 4.5e-16
+
+sigma = 5: kappa 16.9 .. 1.6e+09
+  ne          slope  2.01   median error at kappa 1.6e+05: 2.1e-08, at 1.6e+09: 8.2e+00
+  lstsq       slope  1.98   median error at kappa 1.6e+05: 1.3e-08, at 1.6e+09: 6.1e+00
+  qr          slope  1.96   median error at kappa 1.6e+05: 6.8e-08, at 1.6e+09: 2.6e+00
+  qr_first    slope  1.95   median error at kappa 1.6e+05: 1.1e-08, at 1.6e+09: 2.1e+00
+  colley      slope -0.04   median error at kappa 1.6e+05: 2.2e-16, at 1.6e+09: 2.0e-16
+  colley_lib  slope  0.00   median error at kappa 1.6e+05: 2.3e-16, at 1.6e+09: 4.5e-16
+  statistical error of the exact solution: 0.248 .. 0.248; our QR error exceeds it from kappa 9.0e+08
+
+kappa(C) over all runs: 9.00 .. 9.94
+normal equations: Cholesky stopped (non-positive pivot) in 0 cases

@@ -1,0 +1,18 @@
+machine: Intel64 Family 6 Model 183 Stepping 1, GenuineIntel, python 3.13.5, numpy 2.5.5, scipy 1.18.1
+
+slopes of log(time) vs log(n) for n >= 500; best and worst of 3 runs at the largest n; Gflop/s = predicted flops / best time
+  qr        slope 2.96; n=2000: 133 s (worst 136 s); Gflop/s n=1000: 0.67, n=1400: 0.68, n=2000: 0.68
+  qr_lib    slope 2.34; n=2000: 2.46 s (worst 3.69 s); Gflop/s n=1000: 19.41, n=1400: 27.33, n=2000: 36.82
+  lstsq     slope 2.39; n=2000: 2.62 s (worst 3.45 s); Gflop/s n=1000: 20.08, n=1400: 24.50, n=2000: 34.64
+  chol      slope 2.58; n=3000: 0.531 s (worst 0.547 s); Gflop/s n=1000: 9.24, n=1400: 8.62, n=2000: 11.40, n=3000: 16.96
+  chol_lib  slope 2.11; n=3000: 0.256 s (worst 0.332 s); Gflop/s n=1000: 12.88, n=1400: 40.91, n=2000: 39.94, n=3000: 35.10
+
+peak memory (tracemalloc) against the prediction:
+  n=  100: QR    1.45 MB (pred    0.96),  Cholesky   0.08 MB (pred   0.08)
+  n=  200: QR    5.78 MB (pred    3.84),  Cholesky   0.32 MB (pred   0.32)
+  n=  300: QR   12.98 MB (pred    8.64),  Cholesky   0.73 MB (pred   0.72)
+  n=  500: QR   36.04 MB (pred   24.01),  Cholesky   2.01 MB (pred   2.00)
+  n=  700: QR   70.61 MB (pred   47.05),  Cholesky   3.93 MB (pred   3.92)
+  n= 1000: QR  144.07 MB (pred   96.02),  Cholesky   8.02 MB (pred   8.00)
+
+n=1000: our QR / our Cholesky = 469x, flop ratio 34x; our QR / scipy qr = 29.0x; our Cholesky / LAPACK = 1.4x
